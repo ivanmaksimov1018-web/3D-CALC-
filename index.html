@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Print Calc</title>
+  <style>
+    :root { --bg:#0f1115; --card:#181b22; --input:#222631; --border:#2e3444; --text:#f3f4f6; --muted:#9ca3af; --accent:#f97316; --green:#10b981; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:system-ui,-apple-system,sans-serif; }
+    body { background:var(--bg); color:var(--text); padding:16px; display:flex; justify-content:center; }
+    .container { width:100%; max-width:820px; display:grid; gap:16px; }
+    header { text-align:center; padding:6px 0; }
+    header h1 { font-size:1.6rem; font-weight:800; }
+    header h1 span { color:var(--accent); }
+    header p { color:var(--muted); font-size:0.85rem; margin-top:4px; }
+    .grid { display:grid; grid-template-columns:1.2fr 0.8fr; gap:16px; }
+    @media (max-width:720px) { .grid { grid-template-columns:1fr; } }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; }
+    .card h2 { font-size:1rem; margin-bottom:12px; color:#fff; border-bottom:1px solid var(--border); padding-bottom:8px; }
+    .field { margin-bottom:10px; }
+    .field label { display:block; font-size:0.8rem; color:var(--muted); margin-bottom:4px; }
+    .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .row-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+    input, select { width:100%; background:var(--input); border:1px solid var(--border); color:var(--text); padding:10px; border-radius:8px; font-size:0.95rem; outline:none; }
+    input:focus, select:focus { border-color:var(--accent); }
+    .badge { display:inline-block; font-size:0.75rem; background:rgba(249,115,22,0.15); color:var(--accent); padding:4px 8px; border-radius:6px; margin-top:6px; }
+    .res-line { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed var(--border); font-size:0.9rem; }
+    .res-line span:first-child { color:var(--muted); }
+    .total-box { background:var(--input); border-radius:10px; padding:14px; margin-top:12px; }
+    .total-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+    .price-big { font-size:1.6rem; font-weight:800; color:var(--green); }
+    .profit-val { font-weight:700; color:var(--accent); }
+    button { width:100%; margin-top:12px; background:var(--accent); color:#fff; border:none; padding:12px; border-radius:9px; font-size:0.95rem; font-weight:700; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>3D PRINT <span>CALC</span></h1>
+      <p>Расчёт себестоимости, износа и цены для клиента</p>
+    </header>
+    <div class="grid">
+      <div class="card">
+        <h2>1. Принтер и параметры печати</h2>
+        <div class="field">
+          <label>Модель принтера</label>
+          <select id="printerSelect" onchange="applyPreset()">
+            <option value="qidi_q1">QIDI Q1 Pro (закрытый, с термокамерой)</option>
+            <option value="bambu_p1s">Bambu Lab P1S / X1C</option>
+            <option value="bambu_a1">Bambu Lab A1 / A1 Mini</option>
+            <option value="creality_k1">Creality K1 / K1C</option>
+            <option value="ender3">Creality Ender 3 V3 / S1</option>
+            <option value="anycubic_kobra">Anycubic Kobra 2 / 3</option>
+            <option value="custom">Свой принтер (вручную)</option>
+          </select>
+          <div class="badge" id="presetNote">QIDI Q1 Pro: ~240 Вт в среднем, износ 12 ₽/ч</div>
+        </div>
+        <div class="row-3">
+          <div class="field"><label>Мощность (Вт)</label><input type="number" id="powerW" value="240" oninput="calculate()"></div>
+          <div class="field"><label>Износ (₽/ч)</label><input type="number" id="wearRate" value="12" step="0.5" oninput="calculate()"></div>
+          <div class="field"><label>Расходники (₽/ч)</label><input type="number" id="consRate" value="5" step="0.5" oninput="calculate()"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Вес детали (г)</label><input type="number" id="weight" value="85" oninput="calculate()"></div>
+          <div class="field"><label>Цена катушки 1 кг (₽)</label><input type="number" id="spoolPrice" value="1600" oninput="calculate()"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Часы печати</label><input type="number" id="hours" value="3" oninput="calculate()"></div>
+          <div class="field"><label>Минуты печати</label><input type="number" id="minutes" value="30" oninput="calculate()"></div>
+        </div>
+        <div class="row-3">
+          <div class="field"><label>Свет (₽/кВт·ч)</label><input type="number" id="tariff" value="2.5" step="0.1" oninput="calculate()"></div>
+          <div class="field"><label>Доп. траты (₽)</label><input type="number" id="extraCost" value="0" oninput="calculate()"></div>
+          <div class="field"><label>Наценка (%)</label><input type="number" id="markup" value="100" oninput="calculate()"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>2. Итоговый расчёт</h2>
+        <div class="res-line"><span>Пластик:</span><strong id="outPlastic">0 ₽</strong></div>
+        <div class="res-line"><span>Электричество (<span id="outKwh">0</span> кВт·ч):</span><strong id="outElec">0 ₽</strong></div>
+        <div class="res-line"><span>Износ принтера:</span><strong id="outWear">0 ₽</strong></div>
+        <div class="res-line"><span>Расходники:</span><strong id="outCons">0 ₽</strong></div>
+        <div class="res-line"><span>Доп. расходы:</span><strong id="outExtra">0 ₽</strong></div>
+        <div class="total-box">
+          <div class="total-row"><span style="color:var(--muted)">Себестоимость:</span><strong id="outBase">0 ₽</strong></div>
+          <div class="total-row"><span style="color:var(--muted)">Твоя прибыль:</span><span class="profit-val" id="outProfit">0 ₽</span></div>
+          <div class="total-row" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)"><span>Цена для клиента:</span><span class="price-big" id="outFinal">0 ₽</span></div>
+        </div>
+        <button id="copyBtn" onclick="copyResult()">Скопировать расчёт для клиента</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    const presets = {
+      qidi_q1: { w: 240, wear: 12, cons: 5, note: 'QIDI Q1 Pro: ~240 Вт в среднем, износ 12 ₽/ч' },
+      bambu_p1s: { w: 130, wear: 15, cons: 5, note: 'Bambu Lab P1S/X1C: ~130 Вт, износ 15 ₽/ч' },
+      bambu_a1: { w: 110, wear: 8, cons: 4, note: 'Bambu Lab A1: ~110 Вт, износ 8 ₽/ч' },
+      creality_k1: { w: 180, wear: 11, cons: 5, note: 'Creality K1/K1C: ~180 Вт, износ 11 ₽/ч' },
+      ender3: { w: 100, wear: 5, cons: 4, note: 'Ender 3: ~100 Вт, износ 5 ₽/ч' },
+      anycubic_kobra: { w: 120, wear: 7, cons: 4, note: 'Anycubic Kobra: ~120 Вт, износ 7 ₽/ч' },
+      custom: { w: 150, wear: 10, cons: 5, note: 'Ручной режим: вбей параметры своего принтера' }
+    };
+    function applyPreset() {
+      const p = presets[document.getElementById('printerSelect').value];
+      document.getElementById('powerW').value = p.w;
+      document.getElementById('wearRate').value = p.wear;
+      document.getElementById('consRate').value = p.cons;
+      document.getElementById('presetNote').textContent = p.note;
+      calculate();
+    }
+    function val(id) {
+      const raw = String(document.getElementById(id).value).replace(',', '.');
+      return Math.max(0, parseFloat(raw) || 0);
+    }
+    function calculate() {
+      const totalHours = val('hours') + (val('minutes') / 60);
+      const plastic = (val('weight') / 1000) * val('spoolPrice');
+      const kwh = (val('powerW') / 1000) * totalHours;
+      const elec = kwh * val('tariff');
+      const wear = val('wearRate') * totalHours;
+      const cons = val('consRate') * totalHours;
+      const extra = val('extraCost');
+      const base = plastic + elec + wear + cons + extra;
+      const finalPrice = base * (1 + val('markup') / 100);
+      document.getElementById('outPlastic').textContent = plastic.toFixed(1) + ' ₽';
+      document.getElementById('outKwh').textContent = kwh.toFixed(2);
+      document.getElementById('outElec').textContent = elec.toFixed(1) + ' ₽';
+      document.getElementById('outWear').textContent = wear.toFixed(1) + ' ₽';
+      document.getElementById('outCons').textContent = cons.toFixed(1) + ' ₽';
+      document.getElementById('outExtra').textContent = extra.toFixed(1) + ' ₽';
+      document.getElementById('outBase').textContent = Math.round(base) + ' ₽';
+      document.getElementById('outProfit').textContent = '+' + Math.round(finalPrice - base) + ' ₽';
+      document.getElementById('outFinal').textContent = Math.round(finalPrice) + ' ₽';
+    }
+    function copyResult() {
+      const text = 'Расчёт 3D-печати:\n• Вес: ' + val('weight') + ' г\n• Время: ' + val('hours') + ' ч ' + val('minutes') + ' мин\n• Итого: ' + document.getElementById('outFinal').textContent;
+      navigator.clipboard.writeText(text);
+      const btn = document.getElementById('copyBtn');
+      btn.textContent = 'Скопировано в буфер!';
+      setTimeout(function() { btn.textContent = 'Скопировать расчёт для клиента'; }, 1500);
+    }
+    calculate();
+  </script>
+</body>
+</html>
